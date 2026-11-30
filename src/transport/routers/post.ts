@@ -1,12 +1,15 @@
-import { Router } from 'express';
-import type { IPostHandler } from '../handlers/post/post.js';
+import { Router } from "express";
+import { IdParamsSchema } from "../dto/common.js";
+import { createPostSchema, postsQuerySchema } from "../dto/post/requests.js";
+import type { PostHandler } from "../handlers/post/post.types.js";
+import { validate } from "../middlewares/validate.js";
 
-export const postsRouter = Router();
+export function createPostRouter(handler: PostHandler) {
+  const router = Router();
 
-export function createPostRouter(handler: IPostHandler) {
-    postsRouter.get('/', handler.getPosts);
-    postsRouter.get('/:id', handler.getPostById);
-    postsRouter.post('/', handler.createPost);
+  router.get("/", validate({ query: postsQuerySchema }), handler.getAllPosts);
+  router.get("/:id", validate({ params: IdParamsSchema }), handler.getPostById);
+  router.post("/", validate({ body: createPostSchema }), handler.createPost);
 
-    return postsRouter
+  return router;
 }
