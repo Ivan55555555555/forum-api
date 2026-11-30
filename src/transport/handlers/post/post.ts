@@ -1,63 +1,63 @@
-import type { Request, Response } from 'express';
-import type { PostService } from '../../../services/post/post.js';
-import type { GetPostsQueryDto, GetPostParamsDto, CreatePostDto } from '../../dto/post.js';
+import type { PostService } from "../../../services/post/post.js";
+import type { PostHandler } from "./post.types.js";
 
-export interface IPostHandler {
-  getPosts(req: Request<{}, {}, {}, GetPostsQueryDto>, res: Response): Promise<Response>;
-  getPostById(req: Request<GetPostParamsDto>, res: Response): Promise<Response>;
-  createPost(req: Request<{}, {}, CreatePostDto>, res: Response): Promise<Response>;
-}
-
-export function createPostHandler(postService: PostService): IPostHandler {
+export function createPostHandler(postService: PostService): PostHandler {
   return {
-    async getPosts(req: Request<{}, {}, {}, GetPostsQueryDto>, res: Response): Promise<Response> {
+    async getAllPosts(req, res) {
       try {
-        const { category, take } = req.query;
+        const take =
+          req.query.take !== undefined ? Number(req.query.take) : undefined;
+        const category =
+          req.query.category !== undefined
+            ? Number(req.query.category)
+            : undefined;
+
         const posts = await postService.getPosts(category, take);
-        return res.status(200).json(posts);
-      } catch (error: any) {
-        return res.status(500).json({ error: error.message || 'Server error' });
+        res.status(200).json(posts);
+      } catch (error: unknown) {
+        const message =
+          error instanceof Error ? error.message : "Server error";
+        res.status(500).json({ error: message });
       }
     },
 
-    async getPostById(req: Request<GetPostParamsDto>, res: Response): Promise<Response> {
+    async getPostById(req, res) {
       try {
-        const { id } = req.params;
+        const id = Number(req.params.id);
         const post = await postService.getPostById(id);
-        return res.status(200).json(post);
-      } catch (error: any) {
-        if (error.message === 'INVALID_ID') {
-          return res.status(400).json({ error: 'Некоректний id' });
+        res.status(200).json(post);
+      } catch (error: unknown) {
+        if (error instanceof Error && error.message === "POST_NOT_FOUND") {
+          res.status(404).json({ error: "Post не знайдено" });
+          return;
         }
-        if (error.message === 'POST_NOT_FOUND') {
-          return res.status(404).json({ error: 'Post не знайдено' });
-        }
-        return res.status(500).json({ error: error.message || 'Server error' });
+        const message =
+          error instanceof Error ? error.message : "Server error";
+        res.status(500).json({ error: message });
       }
     },
 
-    async createPost(req: Request<{}, {}, CreatePostDto>, res: Response): Promise<Response> {
+    async createPost(req, res) {
       try {
         const newPost = await postService.createPost(req.body);
-        return res.status(201).json(newPost);
-      } catch (error: any) {
-        if (error.message === 'INVALID_CATEGORY_ID') {
-          return res.status(400).json({ error: 'Некоректний categoryId' });
+        res.status(201).json(newPost);
+      } catch (error: unknown) {
+        if (error instanceof Error) {
+          if (error.message === "RELATION_NOT_FOUND") {
+            res
+              .status(404)
+              .json({ error: "Category або Author не знайдено" });
+            return;
+          }
+          if (error.message === "CONFLICT") {
+            res.status(409).json({ error: "Повторна назва" });
+            return;
+          }
         }
-        if (error.message === 'INVALID_AUTHOR_ID') {
-          return res.status(400).json({ error: 'Некоректний authorId' });
-        }
-        if (error.message === 'UNPROCESSABLE_FIELDS') {
-          return res.status(422).json({ error: 'Недопустимі поля' });
-        }
-        if (error.message === 'RELATION_NOT_FOUND') {
-          return res.status(404).json({ error: 'Category або Author не знайдено' });
-        }
-        if (error.message === 'CONFLICT') {
-          return res.status(409).json({ error: 'Повторна назва' });
-        }
-        return res.status(500).json({ error: error.message || 'Server error' });
+        const message =
+          error instanceof Error ? error.message : "Server error";
+        res.status(500).json({ error: message });
       }
-    }
+    },
   };
 }
